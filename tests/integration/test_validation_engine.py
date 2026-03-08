@@ -75,7 +75,9 @@ def test_validate_xml_valid_case(valid_xml, valid_xsd):
     assert report.metadata.issue_count == 0
 
 
-def test_validate_xml_invalid_case_has_structured_issue_and_hint(invalid_xml, valid_xsd):
+def test_validate_xml_invalid_case_has_structured_issue_and_hint(
+    invalid_xml, valid_xsd
+):
     report = validate_xml(invalid_xml, valid_xsd)
 
     assert report.is_valid is False

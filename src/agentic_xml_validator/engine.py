@@ -46,7 +46,11 @@ class ValidationEngine:
         options: ValidationOptions | None = None,
     ) -> ValidationReport:
         options = options or ValidationOptions()
-        max_issues = 1 if options.fail_fast and options.max_issues is None else options.max_issues
+        max_issues = (
+            1
+            if options.fail_fast and options.max_issues is None
+            else options.max_issues
+        )
         start = perf_counter()
         try:
             xml_tree, xml_path, document_identifier = load_xml(xml_input)
