@@ -26,17 +26,6 @@ flowchart LR
 
 The intended loop is: generate XML, validate it, feed the structured report back into the model, and regenerate until the XML passes or another stopping rule is reached.
 
-## Current scope
-
-The repo currently provides:
-- `lxml`-backed XML and XSD loading
-- XSD validation through `lxml.etree.XMLSchema`
-- normalized `ValidationIssue` and `ValidationReport` models
-- JSON and text reporters
-- issue enrichers for common XSD failures
-- a thin CLI
-- extension seams for semantic validators and domain-specific context factories
-
 ## Install
 
 ```bash
@@ -48,7 +37,7 @@ pip install -e .
 For development:
 
 ```bash
-pip install -e .[dev]
+python -m pip install -e '.[dev]'
 ```
 
 ## CLI usage
@@ -96,6 +85,46 @@ print(report.is_valid)
 print(JsonReporter().render(report))
 ```
 
+## Input options
+
+Both the Python API and the engine accept XML and XSD inputs in a few forms:
+
+- `str` path to an existing file
+- `pathlib.Path` to an existing file
+- inline `str` content that starts with `<`
+- raw `bytes`
+
+Examples:
+
+```python
+from pathlib import Path
+
+from agentic_xml_validator.api import validate_xml
+
+report_from_paths = validate_xml(
+    xml_input="examples/basic/car.xml",
+    xsd_input=Path("examples/basic/car.xsd"),
+)
+
+report_from_inline = validate_xml(
+    xml_input=b"<car id='veh-1'><name>ego</name></car>",
+    xsd_input="""
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+      <xs:element name="car">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="name" type="xs:string"/>
+          </xs:sequence>
+          <xs:attribute name="id" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+    """,
+)
+```
+
+If a string does not start with `<`, it is treated as a file path. If that path does not exist, the framework returns an input error report instead of raising a raw parser exception through the public API.
+
 ## Output model
 
 A report contains:
@@ -113,28 +142,35 @@ Each issue contains:
 
 This shape is meant to stay stable enough for downstream automation.
 
+## Domain usage
+
+At the lowest level, `lxml` already gives a solid XML parsing and XSD validation. This project adds a layer on top of that for automation-oriented workflows:
+
+- it converts raw `lxml` validation failures into structured `ValidationIssue` objects
+- it normalizes unstable backend details into framework-level issue codes such as `XSD_MISSING_CHILD`
+- it attaches metadata, fix hints, and explanations that are easier to feed back into an agent or toolchain
+- it provides a stable report shape for JSON output, CLI usage, and downstream orchestration
+
+That makes it useful when plain `lxml` output is too backend-shaped for an LLM loop, a repair service, or a larger pipeline.
+
+For domain-specific work, the intended extension path is:
+
+- keep core XML/XSD validation in the framework
+- add domain-specific semantic validators for rules that are not expressible in XSD alone
+- add a custom context factory when validators need precomputed domain state
+- add issue enrichers when a domain needs better explanations or fix hints for known schema errors
+
+Examples of domain extensions:
+
+- OpenSCENARIO-specific semantic checks beyond the schema
+- AUTOSAR-specific naming or cross-reference rules
+- internal company XML dialect checks that depend on business logic rather than XSD structure
+
+The boundary is important: schema constraints should stay in the XSD validation layer, while domain rules that go beyond schema structure should live in semantic validators.
+
 ## Examples
 
 Repo examples:
 - [examples/basic/car.xml](examples/basic/car.xml)
 - [examples/basic/car.xsd](examples/basic/car.xsd)
 - [examples/basic/run_basic_demo.py](examples/basic/run_basic_demo.py)
-
-## Testing
-
-Run the test suite:
-
-```bash
-pytest
-```
-
-The test suite is split by scope:
-- `tests/unit` for focused module behavior
-- `tests/integration` for API, engine, and CLI flows
-
-Run formatting and lint checks locally:
-
-```bash
-black --check src tests
-flake8 src tests
-```
