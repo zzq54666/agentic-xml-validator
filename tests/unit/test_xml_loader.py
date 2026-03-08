@@ -44,3 +44,24 @@ def test_load_xsd_supports_existing_string_path(tmp_path: Path, valid_xsd):
 def test_load_xml_rejects_missing_path():
     with pytest.raises(InputResolutionError):
         load_xml("missing.xml")
+
+
+def test_load_xml_wraps_invalid_inline_xml_as_input_error():
+    with pytest.raises(InputResolutionError, match="Failed to parse XML input"):
+        load_xml("<car>")
+
+
+def test_load_xsd_wraps_invalid_schema_as_input_error():
+    invalid_xsd = """\
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="car" type="unknownType"/>
+</xs:schema>
+"""
+
+    with pytest.raises(InputResolutionError, match="Failed to compile XSD schema"):
+        load_xsd(invalid_xsd)
+
+
+def test_load_xml_rejects_directory_input(tmp_path: Path):
+    with pytest.raises(InputResolutionError, match="Expected a file"):
+        load_xml(tmp_path)

@@ -46,6 +46,7 @@ class ValidationEngine:
         options: ValidationOptions | None = None,
     ) -> ValidationReport:
         options = options or ValidationOptions()
+        max_issues = 1 if options.fail_fast and options.max_issues is None else options.max_issues
         start = perf_counter()
         try:
             xml_tree, xml_path, document_identifier = load_xml(xml_input)
@@ -81,7 +82,7 @@ class ValidationEngine:
             context = self._context_factory.build(context)
 
         issues = self._schema_validator.validate(context)
-        issues = self._limit_issues(issues, options.max_issues)
+        issues = self._limit_issues(issues, max_issues)
 
         if options.fail_fast and issues:
             for enricher in self._enrichers:
@@ -104,7 +105,7 @@ class ValidationEngine:
             for validator in self._semantic_validators:
                 semantic_issues = validator.validate(context)
                 issues.extend(semantic_issues)
-                issues = self._limit_issues(issues, options.max_issues)
+                issues = self._limit_issues(issues, max_issues)
                 if options.fail_fast and semantic_issues:
                     break
 
